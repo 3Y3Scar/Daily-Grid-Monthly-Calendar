@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 全年图片日历 - Year Photo Calendar</title>
+    <style>
+        :root {
+            --cell-width: 88px;
+            --cell-height: 96px;
+            /* 22mm x 24mm -> 比例11:12, 88x96px保持完美比例 */
+            --gap: 5px;
+            --bg: #f5f3ef;
+            --card-bg: #ffffff;
+            --border: #e0dcd5;
+            --text: #3d3a35;
+            --text-light: #6b6760;
+            --accent: #c59a6b;
+            --accent-hover: #b07d4a;
+            --today-glow: #d4a76a;
+            --shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            --shadow-hover: 0 6px 24px rgba(0, 0, 0, 0.12);
+            --month-badge-bg: rgba(60, 55, 48, 0.82);
+            --date-badge-bg: rgba(0, 0, 0, 0.55);
+            --empty-cell-dash: #d9d4cb;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 20px;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* ========== 顶部导航 ========== */
+        .app-header {
+            max-width: 1400px;
+            margin: 0 auto 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            padding: 16px 24px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 16px;
+            z-index: 100;
+        }
+        .app-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .app-title .icon {
+            font-size: 1.8rem;
+        }
+        .year-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #f0ebe0;
+            padding: 6px 14px;
+            border-radius: 24px;
+            font-weight: 600;
+            font-size: 1rem;
+            color: #5c4a32;
+            letter-spacing: 0.03em;
+        }
+        .year-badge button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.2rem;
+            color: #8b7355;
+            padding: 2px 6px;
+            border-radius: 50%;
+            transition: all 0.2s;
+            line-height: 1;
+        }
+        .year-badge button:hover {
+            background: #d4c5a9;
+            color: #4a3520;
+        }
+        .header-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .btn {
+            padding: 9px 18px;
+            border-radius: 22px;
+            border: 1.5px solid var(--border);
+            background: #fff;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.25s;
+            white-space: nowrap;
+            letter-spacing: 0.01em;
+            color: var(--text);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn:hover {
+            background: #faf8f4;
+            border-color: #c9b99a;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+        .btn-accent {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+        .btn-accent:hover {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
+            color: #fff;
+        }
+        .btn-sm {
+            padding: 5px 12px;
+            font-size: 0.8rem;
+            border-radius: 16px;
+        }
+        .btn-icon {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .storage-info {
+            font-size: 0.78rem;
+            color: var(--text-light);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .storage-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            background: #c0c0c0;
+        }
+        .storage-dot.active {
+            background: #6aaa6a;
+            box-shadow: 0 0 6px rgba(106, 170, 106, 0.5);
+        }
+
+        /* ========== 主体容器 ========== */
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
+            gap: 20px;
+        }
+
+        /* ========== 月份区块 ========== */
+        .month-section {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 18px 16px 20px;
+            box-shadow: var(--shadow);
+            transition: box-shadow 0.3s;
+            break-inside: avoid;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .month-section:hover {
+            box-shadow: var(--shadow-hover);
+        }
+        .month-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: #4a3f32;
+            margin-bottom: 14px;
+            text-align: center;
+            text-transform: uppercase;
+            position: relative;
+            padding-bottom: 8px;
+        }
+        .month-title::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 2.5px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
+        .month-subtitle {
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: var(--text-light);
+            letter-spacing: 0.02em;
+            margin-bottom: 10px;
+            text-transform: none;
+        }
+
+        /* ========== 日历网格 ========== */
+        .month-grid {
+            display: grid;
+            grid-template-columns: repeat(6, var(--cell-width));
+            grid-template-rows: auto;
+            gap: var(--gap);
+            justify-content: center;
+        }
+
+        /* ========== 单个格子 ========== */
+        .day-cell {
+            width: var(--cell-width);
+            height: var(--cell-height);
+            /* 比例 11:12 (22mm:24mm) */
+            aspect-ratio: 11 / 12;
+            border: 2px dashed var(--empty-cell-dash);
+            border-radius: 7px;
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            background: #fdfdfc;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .day-cell:hover {
+            border-color: #c9b99a;
+            background: #fefdf9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            z-index: 2;
+        }
+        .day-cell:active {
+            transform: scale(0.97);
+            transition: transform 0.1s;
+        }
+        .day-cell.has-image {
+            border-style: solid;
+            border-color: #d9d2c4;
+            background: #fafaf8;
+        }
+        .day-cell.has-image:hover {
+            border-color: #b8a88a;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+        }
+        .day-cell.today {
+            border-color: var(--today-glow) !important;
+            box-shadow: 0 0 0 3px rgba(212, 167, 106, 0.25);
+            animation: todayPulse 3s ease-in-out infinite;
+        }
+        @keyframes todayPulse {
+            0%,
+            100% {
+                box-shadow: 0 0 0 3px rgba(212, 167, 106, 0.25);
+            }
+            50% {
+                box-shadow: 0 0 0 6px rgba(212, 167, 106, 0.08);
+            }
+        }
+        .day-cell .cell-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+        .day-cell .upload-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #cbc5b8;
+            z-index: 1;
+            pointer-events: none;
+            transition: color 0.2s;
+        }
+        .day-cell:hover .upload-placeholder {
+            color: #b5a98e;
+        }
+        .upload-placeholder .plus-icon {
+            font-size: 1.6rem;
+            line-height: 1;
+            font-weight: 300;
+        }
+        .upload-placeholder .hint-text {
+            font-size: 0.6rem;
+            letter-spacing: 0.03em;
+            margin-top: 2px;
+        }
+
+        /* 月份缩写徽章 - 左上角 */
+        .month-badge {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            z-index: 5;
+            background: var(--month-badge-bg);
+            color: #fff;
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            padding: 2px 7px;
+            border-radius: 3px;
+            pointer-events: none;
+            line-height: 1.3;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+
+        /* 日期标签 - 右下角 */
+        .date-label {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            z-index: 5;
+            background: var(--date-badge-bg);
+            color: #fff;
+            font-size: 0.65rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            padding: 2px 6px;
+            border-radius: 3px;
+            pointer-events: none;
+            line-height: 1.3;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            font-variant-numeric: tabular-nums;
+            font-family: 'SF Mono', 'JetBrains Mono', 'Consolas', 'Monaco', monospace;
+        }
+
+        /* 删除按钮 */
+        .delete-btn {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            z-index: 6;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(200, 60, 50, 0.85);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+            line-height: 1;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+        .day-cell.has-image:hover .delete-btn {
+            opacity: 1;
+        }
+        .delete-btn:hover {
+            background: rgba(190, 40, 30, 0.95);
+            transform: scale(1.1);
+        }
+
+        /* 加载动画 */
+        .day-cell.uploading {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        .day-cell.uploading::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: 7;
+            background: rgba(255, 255, 255, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .spinner {
+            position: absolute;
+            z-index: 8;
+            width: 22px;
+            height: 22px;
+            border: 2.5px solid #d9d4cb;
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            top: 50%;
+            left: 50%;
+            margin: -11px 0 0 -11px;
+            display: none;
+        }
+        .day-cell.uploading .spinner {
+            display: block;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ========== 图片预览弹窗 ========== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.2s ease;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        .modal-content {
+            background: #fff;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 90vw;
+            max-height: 90vh;
+            position: relative;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: modalSlide 0.25s ease;
+        }
+        @keyframes modalSlide {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        .modal-close {
+            position: absolute;
+            top: 10px;
+            right: 14px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            background: none;
+            border: none;
+            color: #666;
+            z-index: 2;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .modal-close:hover {
+            background: #f0f0f0;
+            color: #222;
+        }
+        .modal-image {
+            max-width: 75vw;
+            max-height: 65vh;
+            object-fit: contain;
+            border-radius: 8px;
+            display: block;
+        }
+        .modal-info {
+            margin-top: 12px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-light);
+        }
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 12px;
+        }
+
+        /* ========== Toast 提示 ========== */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2000;
+            background: #3d3a35;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 24px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            animation: toastIn 0.35s ease, toastOut 0.35s ease 2s forwards;
+            pointer-events: none;
+        }
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+        }
+        @keyframes toastOut {
+            from {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+            to {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-12px);
+            }
+        }
+
+        /* ========== 空状态提示 ========== */
+        .empty-hint-bar {
+            max-width: 1400px;
+            margin: 0 auto 16px;
+            padding: 10px 20px;
+            background: #fffef9;
+            border: 1.5px dashed #d9d4cb;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #a09a90;
+            letter-spacing: 0.02em;
+        }
+
+        /* ========== 响应式 ========== */
+        @media (max-width: 640px) {
+            .main-container {
+                grid-template-columns: 1fr;
+                gap: 14px;
+                padding: 0 4px;
+            }
+            .month-section {
+                padding: 12px 6px 14px;
+                border-radius: 12px;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .month-grid {
+                gap: 3px;
+            }
+            :root {
+                --cell-width: 68px;
+                --cell-height: 74px;
+                --gap: 3px;
+            }
+            .day-cell {
+                border-radius: 5px;
+                border-width: 1.5px;
+            }
+            .month-badge {
+                font-size: 0.5rem;
+                padding: 1px 5px;
+                top: 2px;
+                left: 2px;
+                border-radius: 2px;
+            }
+            .date-label {
+                font-size: 0.55rem;
+                padding: 1px 4px;
+                bottom: 2px;
+                right: 2px;
+                border-radius: 2px;
+            }
+            .delete-btn {
+                width: 18px;
+                height: 18px;
+                font-size: 0.6rem;
+                top: 2px;
+                right: 2px;
+            }
+            .app-header {
+                padding: 10px 14px;
+                gap: 8px;
+                border-radius: 10px;
+                top: 8px;
+            }
+            .app-title {
+                font-size: 1.2rem;
+            }
+            .btn {
+                padding: 6px 12px;
+                font-size: 0.78rem;
+                border-radius: 16px;
+            }
+        }
+
+        /* ========== 打印样式 ========== */
+        @media print {
+            :root {
+                --cell-width: 22mm;
+                --cell-height: 24mm;
+                --gap: 2mm;
+            }
+            body {
+                background: #fff;
+                padding: 0;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .app-header,
+            .empty-hint-bar,
+            .delete-btn,
+            .modal-overlay,
+            .toast,
+            .btn,
+            .storage-info,
+            .header-actions {
+                display: none !important;
+            }
+            .main-container {
+                display: block;
+                max-width: 100%;
+                gap: 0;
+            }
+            .month-section {
+                box-shadow: none;
+                border-radius: 0;
+                padding: 8mm 4mm;
+                page-break-inside: avoid;
+                border-bottom: 1px solid #e0e0e0;
+                background: #fff;
+            }
+            .month-section:hover {
+                box-shadow: none;
+            }
+            .day-cell {
+                border: 1px solid #ccc;
+                border-radius: 2px;
+                box-shadow: none !important;
+                animation: none !important;
+                cursor: default;
+            }
+            .day-cell:hover {
+                transform: none;
+                box-shadow: none !important;
+            }
+            .day-cell.today {
+                border-color: #999 !important;
+                box-shadow: none !important;
+            }
+            .upload-placeholder {
+                display: none;
+            }
+            .month-title {
+                font-size: 3.5mm;
+                margin-bottom: 3mm;
+            }
+            .month-badge {
+                font-size: 1.8mm;
+                top: 1mm;
+                left: 1mm;
+                padding: 0.5mm 1.5mm;
+                background: rgba(0, 0, 0, 0.7) !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .date-label {
+                font-size: 2mm;
+                bottom: 1mm;
+                right: 1mm;
+                padding: 0.5mm 1.5mm;
+                background: rgba(0, 0, 0, 0.6) !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            @page {
+                margin: 8mm;
+                size: A4;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== 顶部导航 ==================== -->
+    <header class="app-header">
+        <div class="app-title">
+            <span class="icon">📅</span> 图片日历
+            <span class="year-badge">
+                <button id="btnPrevYear" title="上一年">◀</button>
+                <span id="yearDisplay">2026</span>
+                <button id="btnNextYear" title="下一年">▶</button>
+            </span>
+        </div>
+        <div class="header-actions">
+            <span class="storage-info">
+                <span class="storage-dot" id="storageDot"></span>
+                <span id="storageText">已存储: 0 张图片</span>
+            </span>
+            <button class="btn btn-sm" id="btnExportAll" title="导出全部月份为图片（逐月）">📥 逐月导出</button>
+            <button class="btn btn-sm" id="btnClearAll" title="清除所有图片数据">🗑 清空全部</button>
+            <button class="btn btn-accent btn-sm" id="btnPrint" title="打印全年日历">🖨 打印日历</button>
+        </div>
+    </header>
+
+    <!-- ==================== 提示条 ==================== -->
+    <div class="empty-hint-bar" id="emptyHint">
+        💡 点击任意空格子即可上传图片 &nbsp;|&nbsp; 格子尺寸 <strong>22mm × 24mm</strong>（屏幕约88×96px，比例11:12）&nbsp;|&nbsp; 每行6格 &nbsp;|&nbsp; 图片自动压缩存储
+    </div>
+
+    <!-- ==================== 日历主体 ==================== -->
+    <div class="main-container" id="mainContainer">
+        <!-- 由JS动态生成 -->
+    </div>
+
+    <!-- ==================== 隐藏的文件选择器 ==================== -->
+    <input type="file" id="hiddenFileInput" accept="image/*" style="display:none;">
+
+    <!-- ==================== 图片预览弹窗 ==================== -->
+    <div class="modal-overlay" id="modalOverlay" style="display:none;">
+        <div class="modal-content">
+            <button class="modal-close" id="modalClose">✕</button>
+            <img class="modal-image" id="modalImage" src="" alt="预览图片">
+            <div class="modal-info" id="modalInfo"></div>
+            <div class="modal-actions">
+                <button class="btn btn-sm" id="modalReplace">🔄 替换图片</button>
+                <button class="btn btn-sm" id="modalDelete" style="color:#c84032;border-color:#e0c0c0;">🗑 删除图片</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Toast容器 ==================== -->
+    <div id="toastContainer"></div>
+
+    <script>
+        (function() {
+            // ==================== 配置 ====================
+            const CELL_WIDTH_PX = 88; // 屏幕显示宽度 (px) — 22mm @96DPI ≈ 83px, 取88保持11:12整数比
+            const CELL_HEIGHT_PX = 96; // 屏幕显示高度 (px) — 24mm @96DPI ≈ 91px, 取96保持11:12整数比
+            // 比例验证: 88/96 = 11/12 ≈ 0.9167 ✓
+            const CELLS_PER_ROW = 6;
+            const COMPRESS_TARGET_WIDTH = 200; // 压缩目标宽度(px) — 略大于2倍显示尺寸保证Retina清晰
+            const COMPRESS_TARGET_HEIGHT = 218; // 压缩目标高度(px) — 保持11:12比例 (200*12/11≈218)
+            const COMPRESS_QUALITY = 0.78; // JPEG压缩质量
+            const DB_NAME = 'YearPhotoCalendarDB';
+            const DB_VERSION = 1;
+            const STORE_NAME = 'images';
+
+            const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+            ];
+            const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June',
+                'July', 'August', 'September', 'October', 'November', 'December'
+            ];
+            const MONTH_DAYS_COMMON = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+            // ==================== 状态 ====================
+            let currentYear = 2026;
+            let db = null;
+            let pendingDateKey = null; // 当前正在操作的日期key（用于替换流程）
+            let imageCache = {}; // { dateKey: dataURL } 内存缓存
+
+            // ==================== DOM引用 ====================
+            const mainContainer = document.getElementById('mainContainer');
+            const hiddenFileInput = document.getElementById('hiddenFileInput');
+            const yearDisplay = document.getElementById('yearDisplay');
+            const btnPrevYear = document.getElementById('btnPrevYear');
+            const btnNextYear = document.getElementById('btnNextYear');
+            const btnPrint = document.getElementById('btnPrint');
+            const btnExportAll = document.getElementById('btnExportAll');
+            const btnClearAll = document.getElementById('btnClearAll');
+            const storageDot = document.getElementById('storageDot');
+            const storageText = document.getElementById('storageText');
+            const emptyHint = document.getElementById('emptyHint');
+            const modalOverlay = document.getElementById('modalOverlay');
+            const modalImage = document.getElementById('modalImage');
+            const modalInfo = document.getElementById('modalInfo');
+            const modalClose = document.getElementById('modalClose');
+            const modalReplace = document.getElementById('modalReplace');
+            const modalDelete = document.getElementById('modalDelete');
+            const toastContainer = document.getElementById('toastContainer');
+
+            // ==================== 工具函数 ====================
+            function isLeapYear(y) {
+                return (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+            }
+
+            function getDaysInMonth(y, m) {
+                if (m === 1) return isLeapYear(y) ? 29 : 28; // 二月
+                return MONTH_DAYS_COMMON[m];
+            }
+
+            function getDateKey(y, m, d) {
+                const mm = String(m + 1).padStart(2, '0');
+                const dd = String(d).padStart(2, '0');
+                return `${y}-${mm}-${dd}`;
+            }
+
+            function getTodayDateKey() {
+                const now = new Date();
+                return getDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+            }
+
+            function showToast(msg, duration = 2200) {
+                const el = document.createElement('div');
+                el.className = 'toast';
+                el.textContent = msg;
+                toastContainer.appendChild(el);
+                setTimeout(() => {
+                    if (el.parentNode) el.parentNode.removeChild(el);
+                }, duration + 400);
+            }
+
+            // ==================== IndexedDB ====================
+            function openDB() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open(DB_NAME, DB_VERSION);
+                    request.onupgradeneeded = (e) => {
+                        const dbRef = e.target.result;
+                        if (!dbRef.objectStoreNames.contains(STORE_NAME)) {
+                            dbRef.createObjectStore(STORE_NAME, { keyPath: 'dateKey' });
+                        }
+                    };
+                    request.onsuccess = (e) => {
+                        db = e.target.result;
+                        resolve(db);
+                    };
+                    request.onerror = (e) => {
+                        console.error('IndexedDB 打开失败:', e.target.error);
+                        reject(e.target.error);
+                    };
+                });
+            }
+
+            function saveImageToDB(dateKey, dataURL) {
+                return new Promise((resolve, reject) => {
+                    if (!db) { reject(new Error('数据库未初始化'));
+                        return; }
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+                    const record = { dateKey, imageData: dataURL, timestamp: Date.now() };
+                    store.put(record);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            }
+
+            function deleteImageFromDB(dateKey) {
+                return new Promise((resolve, reject) => {
+                    if (!db) { reject(new Error('数据库未初始化'));
+                        return; }
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+                    store.delete(dateKey);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            }
+
+            function getAllImagesFromDB() {
+                return new Promise((resolve, reject) => {
+                    if (!db) { reject(new Error('数据库未初始化'));
+                        return; }
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const store = tx.objectStore(STORE_NAME);
+                    const request = store.getAll();
+                    request.onsuccess = () => {
+                        const records = request.result;
+                        const cache = {};
+                        records.forEach(r => { cache[r.dateKey] = r.imageData; });
+                        resolve(cache);
+                    };
+                    request.onerror = (e) => reject(e.target.error);
+                });
+            }
+
+            function clearAllImagesFromDB() {
+                return new Promise((resolve, reject) => {
+                    if (!db) { reject(new Error('数据库未初始化'));
+                        return; }
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+                    store.clear();
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            }
+
+            function getImageCountFromDB() {
+                return new Promise((resolve, reject) => {
+                    if (!db) { reject(new Error('数据库未初始化'));
+                        return; }
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const store = tx.objectStore(STORE_NAME);
+                    const request = store.count();
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = (e) => reject(e.target.error);
+                });
+            }
+
+            // ==================== 图片处理 ====================
+            function compressImage(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const canvas = document.createElement('canvas');
+                            // 保持11:12比例
+                            canvas.width = COMPRESS_TARGET_WIDTH;
+                            canvas.height = COMPRESS_TARGET_HEIGHT;
+                            const ctx = canvas.getContext('2d');
+                            // 白色背景
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            // 居中裁剪填充 (类似object-fit:cover)
+                            const imgRatio = img.width / img.height;
+                            const targetRatio = COMPRESS_TARGET_WIDTH / COMPRESS_TARGET_HEIGHT;
+                            let sx, sy, sw, sh;
+                            if (imgRatio > targetRatio) {
+                                sh = img.height;
+                                sw = img.height * targetRatio;
+                                sx = (img.width - sw) / 2;
+                                sy = 0;
+                            } else {
+                                sw = img.width;
+                                sh = img.width / targetRatio;
+                                sx = 0;
+                                sy = (img.height - sh) / 2;
+                            }
+                            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+                            const dataURL = canvas.toDataURL('image/jpeg', COMPRESS_QUALITY);
+                            resolve(dataURL);
+                        };
+                        img.onerror = () => reject(new Error('图片加载失败'));
+                        img.src = e.target.result;
+                    };
+                    reader.onerror = () => reject(new Error('文件读取失败'));
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            // ==================== 渲染日历 ====================
+            function renderAllMonths() {
+                mainContainer.innerHTML = '';
+                const todayKey = getTodayDateKey();
+
+                for (let m = 0; m < 12; m++) {
+                    const daysInMonth = getDaysInMonth(currentYear, m);
+                    const section = document.createElement('div');
+                    section.className = 'month-section';
+                    section.id = `month-${m}`;
+
+                    // 月份标题
+                    const title = document.createElement('div');
+                    title.className = 'month-title';
+                    title.textContent = MONTH_FULL[m];
+                    const subtitle = document.createElement('div');
+                    subtitle.className = 'month-subtitle';
+                    subtitle.textContent = `${daysInMonth} days · ${currentYear}`;
+                    section.appendChild(title);
+                    section.appendChild(subtitle);
+
+                    // 网格
+                    const grid = document.createElement('div');
+                    grid.className = 'month-grid';
+
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        const dateKey = getDateKey(currentYear, m, d);
+                        const cell = document.createElement('div');
+                        cell.className = 'day-cell';
+                        cell.dataset.dateKey = dateKey;
+                        cell.dataset.month = m;
+                        cell.dataset.day = d;
+
+                        // 是否是今天
+                        if (dateKey === todayKey) {
+                            cell.classList.add('today');
+                        }
+
+                        // 月份缩写徽章（仅1号）
+                        if (d === 1) {
+                            const badge = document.createElement('span');
+                            badge.className = 'month-badge';
+                            badge.textContent = MONTH_ABBR[m];
+                            cell.appendChild(badge);
+                        }
+
+                        // 日期标签
+                        const dateLabel = document.createElement('span');
+                        dateLabel.className = 'date-label';
+                        dateLabel.textContent = String(d).padStart(2, '0');
+                        cell.appendChild(dateLabel);
+
+                        // 上传占位符
+                        const placeholder = document.createElement('div');
+                        placeholder.className = 'upload-placeholder';
+                        placeholder.innerHTML = '<span class="plus-icon">+</span><span class="hint-text">上传</span>';
+                        cell.appendChild(placeholder);
+
+                        // 加载动画
+                        const spinner = document.createElement('div');
+                        spinner.className = 'spinner';
+                        cell.appendChild(spinner);
+
+                        // 删除按钮
+                        const delBtn = document.createElement('button');
+                        delBtn.className = 'delete-btn';
+                        delBtn.textContent = '✕';
+                        delBtn.title = '删除图片';
+                        delBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            handleDeleteImage(dateKey, cell);
+                        });
+                        cell.appendChild(delBtn);
+
+                        // 点击事件
+                        cell.addEventListener('click', () => handleCellClick(dateKey, cell));
+
+                        // 如果缓存中有图片，渲染
+                        if (imageCache[dateKey]) {
+                            setCellImage(cell, imageCache[dateKey]);
+                        }
+
+                        grid.appendChild(cell);
+                    }
+
+                    section.appendChild(grid);
+                    mainContainer.appendChild(section);
+                }
+
+                updateStorageInfo();
+                updateEmptyHint();
+            }
+
+            function setCellImage(cell, dataURL) {
+                // 移除旧图片
+                const oldImg = cell.querySelector('.cell-image');
+                if (oldImg) oldImg.remove();
+
+                const img = document.createElement('img');
+                img.className = 'cell-image';
+                img.src = dataURL;
+                img.alt = '';
+                // 插入到第一个子元素位置（在badge之前或之后都可以，但在date-label之下z-index）
+                cell.insertBefore(img, cell.firstChild);
+                cell.classList.add('has-image');
+                const placeholder = cell.querySelector('.upload-placeholder');
+                if (placeholder) placeholder.style.display = 'none';
+            }
+
+            function removeCellImage(cell) {
+                const oldImg = cell.querySelector('.cell-image');
+                if (oldImg) oldImg.remove();
+                cell.classList.remove('has-image');
+                const placeholder = cell.querySelector('.upload-placeholder');
+                if (placeholder) placeholder.style.display = '';
+            }
+
+            // ==================== 事件处理 ====================
+            function handleCellClick(dateKey, cell) {
+                if (cell.classList.contains('uploading')) return;
+
+                if (imageCache[dateKey]) {
+                    // 已有图片 — 打开预览弹窗
+                    openPreviewModal(dateKey, cell);
+                } else {
+                    // 无图片 — 触发上传
+                    pendingDateKey = dateKey;
+                    hiddenFileInput.click();
+                }
+            }
+
+            function handleDeleteImage(dateKey, cell) {
+                if (!confirm(`确定要删除 ${dateKey} 的图片吗？`)) return;
+                deleteImageFromDB(dateKey).then(() => {
+                    delete imageCache[dateKey];
+                    removeCellImage(cell);
+                    updateStorageInfo();
+                    updateEmptyHint();
+                    showToast(`已删除 ${dateKey} 的图片`);
+                }).catch(err => {
+                    console.error('删除失败:', err);
+                    showToast('删除失败，请重试');
+                });
+            }
+
+            function openPreviewModal(dateKey, cell) {
+                pendingDateKey = dateKey;
+                modalImage.src = imageCache[dateKey];
+                modalInfo.textContent = `📅 ${dateKey} — 点击图片可查看大图`;
+                modalOverlay.style.display = 'flex';
+                // 存储当前操作的cell引用
+                modalOverlay.dataset.currentCell = cell ? cell.dataset.dateKey : dateKey;
+                // 也存到modal dataset
+                modalOverlay.dataset.pendingDateKey = dateKey;
+            }
+
+            function closePreviewModal() {
+                modalOverlay.style.display = 'none';
+                modalImage.src = '';
+                pendingDateKey = null;
+            }
+
+            // 弹窗中的替换按钮
+            modalReplace.addEventListener('click', () => {
+                const dk = modalOverlay.dataset.pendingDateKey || pendingDateKey;
+                pendingDateKey = dk;
+                closePreviewModal();
+                hiddenFileInput.click();
+            });
+
+            // 弹窗中的删除按钮
+            modalDelete.addEventListener('click', () => {
+                const dk = modalOverlay.dataset.pendingDateKey || pendingDateKey;
+                const cell = document.querySelector(`.day-cell[data-date-key="${dk}"]`);
+                closePreviewModal();
+                if (cell && imageCache[dk]) {
+                    handleDeleteImage(dk, cell);
+                }
+            });
+
+            modalClose.addEventListener('click', closePreviewModal);
+            modalOverlay.addEventListener('click', (e) => {
+                if (e.target === modalOverlay) closePreviewModal();
+            });
+
+            // 文件选择处理
+            hiddenFileInput.addEventListener('change', async () => {
+                const file = hiddenFileInput.files[0];
+                if (!file || !pendingDateKey) {
+                    hiddenFileInput.value = '';
+                    return;
+                }
+
+                const dateKey = pendingDateKey;
+                const cell = document.querySelector(`.day-cell[data-date-key="${dateKey}"]`);
+
+                // 验证文件类型
+                if (!file.type.startsWith('image/')) {
+                    showToast('请选择图片文件');
+                    hiddenFileInput.value = '';
+                    pendingDateKey = null;
+                    return;
+                }
+
+                // 验证文件大小 (最大20MB)
+                if (file.size > 20 * 1024 * 1024) {
+                    showToast('图片文件过大（最大20MB），请压缩后重试');
+                    hiddenFileInput.value = '';
+                    pendingDateKey = null;
+                    return;
+                }
+
+                // 显示上传中状态
+                if (cell) {
+                    cell.classList.add('uploading');
+                }
+
+                try {
+                    const compressedDataURL = await compressImage(file);
+                    await saveImageToDB(dateKey, compressedDataURL);
+                    imageCache[dateKey] = compressedDataURL;
+                    if (cell) {
+                        setCellImage(cell, compressedDataURL);
+                        cell.classList.remove('uploading');
+                    }
+                    updateStorageInfo();
+                    updateEmptyHint();
+                    const fileSizeKB = (file.size / 1024).toFixed(0);
+                    const compressedKB = ((compressedDataURL.length * 3 / 4) / 1024).toFixed(0);
+                    showToast(`✅ ${dateKey} 图片已上传 (原${fileSizeKB}KB → 约${compressedKB}KB)`);
+                } catch (err) {
+                    console.error('上传失败:', err);
+                    if (cell) cell.classList.remove('uploading');
+                    showToast('上传失败: ' + (err.message || '未知错误'));
+                }
+
+                hiddenFileInput.value = '';
+                pendingDateKey = null;
+            });
+
+            // 年份切换
+            btnPrevYear.addEventListener('click', () => {
+                currentYear--;
+                yearDisplay.textContent = currentYear;
+                refreshCalendar();
+            });
+            btnNextYear.addEventListener('click', () => {
+                currentYear++;
+                yearDisplay.textContent = currentYear;
+                refreshCalendar();
+            });
+
+            // 打印
+            btnPrint.addEventListener('click', () => {
+                window.print();
+            });
+
+            // 逐月导出
+            btnExportAll.addEventListener('click', async () => {
+                const monthsWithImages = [];
+                for (let m = 0; m < 12; m++) {
+                    const daysInMonth = getDaysInMonth(currentYear, m);
+                    let hasAny = false;
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        if (imageCache[getDateKey(currentYear, m, d)]) { hasAny = true; break; }
+                    }
+                    if (hasAny) monthsWithImages.push(m);
+                }
+                if (monthsWithImages.length === 0) {
+                    showToast('暂无图片可导出，请先上传图片');
+                    return;
+                }
+                showToast(`正在导出 ${monthsWithImages.length} 个月份...`);
+                for (const m of monthsWithImages) {
+                    await exportMonthAsImage(m);
+                    await sleep(300); // 短暂延迟避免浏览器繁忙
+                }
+                showToast(`✅ 已导出 ${monthsWithImages.length} 个月份的图片`);
+            });
+
+            function sleep(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+
+            async function exportMonthAsImage(m) {
+                const section = document.getElementById(`month-${m}`);
+                if (!section) return;
+                const grid = section.querySelector('.month-grid');
+                if (!grid) return;
+
+                const cells = grid.querySelectorAll('.day-cell');
+                const daysInMonth = cells.length;
+                const rows = Math.ceil(daysInMonth / CELLS_PER_ROW);
+
+                // 使用较大的canvas进行高质量导出
+                const exportCellW = COMPRESS_TARGET_WIDTH;
+                const exportCellH = COMPRESS_TARGET_HEIGHT;
+                const exportGap = 8;
+                const canvasW = CELLS_PER_ROW * exportCellW + (CELLS_PER_ROW - 1) * exportGap + 40;
+                const canvasH = rows * exportCellH + (rows - 1) * exportGap + 80;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = canvasW;
+                canvas.height = canvasH;
+                const ctx = canvas.getContext('2d');
+
+                // 白色背景
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvasW, canvasH);
+
+                // 标题
+                ctx.fillStyle = '#3d3a35';
+                ctx.font = 'bold 20px "Inter","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${MONTH_FULL[m]} ${currentYear}`, canvasW / 2, 36);
+
+                const offsetX = 20;
+                const offsetY = 52;
+
+                for (let i = 0; i < daysInMonth; i++) {
+                    const cell = cells[i];
+                    const dateKey = cell.dataset.dateKey;
+                    const row = Math.floor(i / CELLS_PER_ROW);
+                    const col = i % CELLS_PER_ROW;
+                    const cx = offsetX + col * (exportCellW + exportGap);
+                    const cy = offsetY + row * (exportCellH + exportGap);
+
+                    // 格子背景
+                    ctx.fillStyle = '#fdfdfc';
+                    ctx.fillRect(cx, cy, exportCellW, exportCellH);
+                    ctx.strokeStyle = '#d9d2c4';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(cx, cy, exportCellW, exportCellH);
+
+                    // 图片
+                    if (imageCache[dateKey]) {
+                        const img = new Image();
+                        img.src = imageCache[dateKey];
+                        try {
+                            await new Promise((resolve, reject) => {
+                                const timeout = setTimeout(() => reject(new Error('加载超时')),
+                                    5000);
+                                img.onload = () => { clearTimeout(timeout);
+                                    resolve(); };
+                                img.onerror = () => { clearTimeout(timeout);
+                                    reject(new Error('加载失败')); };
+                                if (img.complete) { clearTimeout(timeout);
+                                    resolve(); }
+                            });
+                            // 裁剪填充
+                            const imgRatio = img.width / img.height;
+                            const targetRatio = exportCellW / exportCellH;
+                            let sx, sy, sw, sh;
+                            if (imgRatio > targetRatio) {
+                                sh = img.height;
+                                sw = img.height * targetRatio;
+                                sx = (img.width - sw) / 2;
+                                sy = 0;
+                            } else {
+                                sw = img.width;
+                                sh = img.width / targetRatio;
+                                sx = 0;
+                                sy = (img.height - sh) / 2;
+                            }
+                            ctx.drawImage(img, sx, sy, sw, sh, cx, cy, exportCellW, exportCellH);
+                        } catch (e) {
+                            // 图片加载失败，保持空白
+                        }
+                    }
+
+                    // 月份徽章（1号）
+                    if (i === 0) {
+                        ctx.fillStyle = 'rgba(60,55,48,0.82)';
+                        ctx.fillRect(cx + 4, cy + 4, 40, 18);
+                        ctx.fillStyle = '#fff';
+                        ctx.font = 'bold 11px "Inter","Segoe UI",sans-serif';
+                        ctx.textAlign = 'left';
+                        ctx.fillText(MONTH_ABBR[m], cx + 10, cy + 17);
+                    }
+
+                    // 日期标签
+                    const dd = String(i + 1).padStart(2, '0');
+                    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                    const dateW = ctx.measureText(dd).width + 14;
+                    ctx.fillRect(cx + exportCellW - dateW - 4, cy + exportCellH - 20, dateW, 18);
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 11px "SF Mono","JetBrains Mono","Consolas",monospace';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(dd, cx + exportCellW - 8, cy + exportCellH - 6);
+                }
+
+                // 下载
+                const dataURL = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = `calendar-${currentYear}-${String(m+1).padStart(2,'0')}-${MONTH_ABBR[m]}.png`;
+                link.href = dataURL;
+                link.click();
+            }
+
+            // 清空全部
+            btnClearAll.addEventListener('click', () => {
+                if (!confirm(`⚠️ 确定要清空 ${currentYear} 年全部图片数据吗？\n\n此操作不可恢复！`)) return;
+                if (!confirm('再次确认：删除所有已上传的图片？')) return;
+                clearAllImagesFromDB().then(() => {
+                    imageCache = {};
+                    refreshCalendar();
+                    showToast('已清空全部图片数据');
+                }).catch(err => {
+                    console.error('清空失败:', err);
+                    showToast('清空失败，请重试');
+                });
+            });
+
+            // 键盘快捷键
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (modalOverlay.style.display === 'flex') {
+                        closePreviewModal();
+                    }
+                }
+            });
+
+            // ==================== 辅助函数 ====================
+            function updateStorageInfo() {
+                const count = Object.keys(imageCache).length;
+                storageText.textContent = `已存储: ${count} 张图片`;
+                if (count > 0) {
+                    storageDot.classList.add('active');
+                } else {
+                    storageDot.classList.remove('active');
+                }
+            }
+
+            function updateEmptyHint() {
+                const count = Object.keys(imageCache).length;
+                if (count === 0) {
+                    emptyHint.style.display = '';
+                } else if (count >= 300) {
+                    emptyHint.innerHTML =
+                        `🎉 已上传 <strong>${count}</strong>/365 张图片！&nbsp; 格子尺寸 <strong>22mm × 24mm</strong>（88×96px，11:12比例）`;
+                    emptyHint.style.display = '';
+                } else if (count >= 100) {
+                    emptyHint.innerHTML =
+                        `📸 已上传 <strong>${count}</strong> 张图片 &nbsp;|&nbsp; 格子尺寸 <strong>22mm × 24mm</strong>（88×96px，11:12比例）&nbsp;|&nbsp; 每行6格`;
+                    emptyHint.style.display = '';
+                } else {
+                    emptyHint.style.display = 'none';
+                }
+            }
+
+            async function refreshCalendar() {
+                // 从DB重新加载当前年份的图片
+                imageCache = {};
+                try {
+                    const allCache = await getAllImagesFromDB();
+                    // 只保留当前年份的
+                    const yearPrefix = `${currentYear}-`;
+                    for (const [key, val] of Object.entries(allCache)) {
+                        if (key.startsWith(yearPrefix)) {
+                            imageCache[key] = val;
+                        }
+                    }
+                } catch (e) {
+                    console.error('加载图片缓存失败:', e);
+                }
+                yearDisplay.textContent = currentYear;
+                renderAllMonths();
+            }
+
+            // ==================== 初始化 ====================
+            async function init() {
+                try {
+                    await openDB();
+                    const allCache = await getAllImagesFromDB();
+                    const yearPrefix = `${currentYear}-`;
+                    for (const [key, val] of Object.entries(allCache)) {
+                        if (key.startsWith(yearPrefix)) {
+                            imageCache[key] = val;
+                        }
+                    }
+                } catch (e) {
+                    console.error('初始化数据库失败:', e);
+                    showToast('⚠️ 存储初始化失败，图片将无法保存。请检查浏览器是否支持IndexedDB。', 4000);
+                }
+                yearDisplay.textContent = currentYear;
+                renderAllMonths();
+                updateStorageInfo();
+                updateEmptyHint();
+                console.log('📅 图片日历已就绪');
+                console.log(`   - 年份: ${currentYear}`);
+                console.log(`   - 格子尺寸: ${CELL_WIDTH_PX}×${CELL_HEIGHT_PX}px (比例11:12, 对应22mm×24mm)`);
+                console.log(`   - 每行: ${CELLS_PER_ROW} 格`);
+                console.log(`   - 存储: IndexedDB (${DB_NAME})`);
+                console.log(`   - 已缓存图片: ${Object.keys(imageCache).length} 张`);
+                console.log('   - 点击空格子 → 上传图片');
+                console.log('   - 点击有图格子 → 预览/替换/删除');
+                console.log('   - 打印时自动使用22mm×24mm精确尺寸');
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>
